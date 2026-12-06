@@ -16,10 +16,6 @@ python3 scripts/build-matrix.py --profile 1.21.1
 
 Outputs are written and audited in `build/releases/` along with `build/releases/manifest.json`.
 
-## Regenerating the Pixel-Art Icon
+## Project Icon
 
-```sh
-python3 scripts/draw_icon.py
-```
-
-Writes `512x512` (nearest-neighbor upscaled from `64x64`) PNGs to `common/src/main/resources/icon.png` and `docs/icon.png`.
+Geometric vector artwork is stored at `docs/icon.svg`, with 512×512 PNG exports at `common/src/main/resources/icon.png` and `docs/icon.png`.
