@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -63,7 +63,7 @@ public final class McCompat {
     }
 
     public static boolean hasPermissionLevel2(CommandSourceStack source) {
-        return Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+        return source != null && source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
     }
 
     public static boolean isOpOrSingleplayerHost(ServerPlayer player) {

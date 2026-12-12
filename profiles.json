@@ -38,5 +38,13 @@
     "neo": "26.3.0.115",
     "range": "[26.3,26.4)",
     "fabric_range": "~26.3"
+  },
+  "26.4": {
+    "java": 25,
+    "api": "v26",
+    "loaders": ["fabric", "neoforge"],
+    "neo": "26.4.0.21-beta",
+    "range": "[26.4,26.5)",
+    "fabric_range": "~26.4"
   }
 }

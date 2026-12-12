@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 /**
  * Native zero-dependency configuration & live cache health dashboard screen for Minecraft 26.x.
  */
-public final class StructureDfuCacheConfigScreen extends Screen {
+public final class StructureDfuCacheConfigScreen extends VersionedConfigScreen {
     private static final List<Integer> WORKER_OPTIONS = List.of(0, 1, 2, 3, 4, 5, 6, 7, 8);
 
     private final Screen parent;
@@ -141,8 +141,7 @@ public final class StructureDfuCacheConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    protected void renderDashboard(GuiGraphicsExtractor graphics) {
         int cardTop = 30;
         int cardBottom = 88;
         graphics.fill(this.panelLeft, cardTop, this.panelLeft + this.panelWidth, cardBottom, 0xA0101824);

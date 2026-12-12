@@ -68,7 +68,7 @@ fi
 export JAVA_17_HOME="$(discover_jdk 17)"
 export JAVA_21_HOME="$(discover_jdk 21)"
 export JAVA_25_HOME="$(discover_jdk 25)"
-export JAVA_HOME="$JAVA_21_HOME"
+export JAVA_HOME="$JAVA_25_HOME"
 
 echo "[verify] Running build-matrix.py (builds all targets + JUnit + Property + ArchitectureContract + 1.21.1 Packaged-JAR GameTestServer E2E)..."
 python3 "$REPO_ROOT/scripts/build-matrix.py" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}

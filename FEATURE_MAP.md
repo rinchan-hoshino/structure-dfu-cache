@@ -1,4 +1,4 @@
-# Feature Map — Structure DFU Cache 2.0.0
+# Feature Map — Structure DFU Cache 2.0.6
 
 ## Architecture Overview
 
@@ -7,7 +7,7 @@
 | Shared Core | `common/src/main/java` | `StructureCacheBootstrap`, `StructureCacheBuilder`, `CacheManifest`, `PackFingerprint`, `CacheStats`, `StructureKey`, `StructureDfuCacheConfig`, `SimpleToml`, `StructureDfuCacheCommand`, `StructureTemplateManagerMixin`, `CommandsMixin` |
 | MC `1.20.1` Adapter | `common/src/v120/` | `McCompat` (`structures/` plural dir, `ResourceLocation`, `NbtAccounter(long)`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` |
 | MC `1.21.1` Adapter | `common/src/v121/` | `McCompat` (`structure/` singular dir, `ResourceLocation`, `NbtAccounter.create`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` |
-| MC `26.1.2` / `26.2` / `26.3` Adapter | `common/src/v26/` | `McCompat` (`Identifier`, `WorldVersion.dataVersion().version()`, `Commands.LEVEL_GAMEMASTERS`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` |
+| MC `26.1.2` / `26.2` / `26.3` / `26.4` Adapter | `common/src/v26/` (+ `v26_1`/`v26_3`, `v26_pre4`/`v26_4`) | `McCompat` (`Identifier`, `WorldVersion.dataVersion().version()`, `Permissions.COMMANDS_GAMEMASTER`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` + `VersionedConfigScreen` |
 | Fabric Loader | `fabric/` | `StructureDfuCacheFabric` (`FabricPlatformBridge`), `StructureDfuCacheModMenu`, compile-only `modmenuStub` |
 | Forge Loader (`1.20.1`) | `forge/` | `StructureDfuCacheForge` (`ForgePlatformBridge`, `ConfigScreenHandler.ConfigScreenFactory`) |
 | NeoForge Loader (`1.21.1` / `26.x`) | `neoforge/` | `StructureDfuCacheNeoForge` (`NeoForgePlatformBridge`), `StructureDfuCacheNeoForgeClient` (`IConfigScreenFactory`) |
@@ -51,8 +51,8 @@ All three hard verification gates are wired directly into local `./gradlew check
   - Fixed-seed randomized bombardment covering `manifest.v2` corruption/truncation/invalid UTF-8/version jumps (400 iterations + full Bootstrap recovery), orphan overlay pruning & incremental rebuilds (250 iterations), corrupt/truncated GZIP & `>32 MiB` decoded NBT bombs (150+ iterations), and heterogeneous `FileSystem` / `UnionPath` inputs (400 iterations).
   - Command: `./gradlew :neoforge:test --tests "*StructureDfuCachePropertyTest*" -Pminecraft_version=1.21.1 -Ploader=neoforge --no-configuration-cache`
 - **Gate 3 — Bytecode & Packaged Artifact Guardrails (`ArchitectureContractTest`)**:
-  - Scans the freshly built packaged `.jar` constant pool to enforce Dedicated Server isolation (zero `net/minecraft/client/` or client-only references in non-client classes), Mixin bidirectional closure (`structure_dfu_cache.mixins.json` <-> `@Mixin` classes), and clean artifact hygiene (zero `rinlib`, zero `modmenu` stubs, `< 100 KB`, required `icon.png` + 4 `lang/*.json`).
+  - Scans the freshly built packaged `.jar` constant pool to enforce Dedicated Server isolation (zero `net/minecraft/client/` or client-only references in non-client classes), Mixin bidirectional closure (`structure_dfu_cache.mixins.json` <-> `@Mixin` classes) + mandatory `"refmap"` declaration whenever `*.refmap.json` is packaged, and clean artifact hygiene (zero `rinlib`, zero `modmenu` stubs, `< 150 KB`, required `icon.png` + 4 `lang/*.json`).
   - Command: `./gradlew :neoforge:test --tests "*ArchitectureContractTest*" -Pminecraft_version=1.21.1 -Ploader=neoforge --no-configuration-cache`
 - **Full Local Gate Entry Points**:
   - Single-target full verification: `./gradlew :neoforge:check -Pminecraft_version=1.21.1 -Ploader=neoforge --no-configuration-cache`
-  - Full 10-target release matrix & audit: `python3 scripts/build-matrix.py`
+  - Full 12-target release matrix & audit: `python3 scripts/build-matrix.py`

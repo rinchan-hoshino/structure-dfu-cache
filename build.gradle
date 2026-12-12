@@ -1,7 +1,7 @@
 plugins {
-    id 'fabric-loom' version '1.14.10' apply false
-    id 'net.neoforged.moddev' version '2.0.148' apply false
-    id 'net.neoforged.moddev.legacyforge' version '2.0.148' apply false
+    id 'fabric-loom' version '1.20.1' apply false
+    id 'net.neoforged.moddev' version '2.0.150' apply false
+    id 'net.neoforged.moddev.legacyforge' version '2.0.150' apply false
 }
 
 def profiles = new groovy.json.JsonSlurper().parse(file('profiles.json'))
@@ -16,6 +16,13 @@ ext.neo_version = target.neo ?: ''
 ext.minecraft_version_range = target.range
 ext.fabric_minecraft_range = target.fabric_range
 ext.neo_version_range = target.neo ? "[${target.neo},)" : ''
+ext.expected_release_count = profiles.values().sum { (it.loaders as List).size() }
+ext.mcAtLeast = { int reqMajor, int reqMinor ->
+    def parts = selected.split('\\.')
+    int major = parts.length > 0 ? Integer.parseInt(parts[0]) : 0
+    int minor = parts.length > 1 ? Integer.parseInt(parts[1]) : 0
+    return major > reqMajor || (major == reqMajor && minor >= reqMinor)
+}
 
 subprojects {
     layout.buildDirectory = rootProject.layout.projectDirectory.dir("build/profiles/${rootProject.minecraft_version}/${project.name}")

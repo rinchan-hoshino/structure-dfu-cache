@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.6
+
+- **Minecraft 26.4 Support**: Added Minecraft `26.4` (`Fabric` & `NeoForge`, Java 25, Fabric Loader `0.20.1`, NeoForge `26.4.0.21-beta`) to `profiles.json`, expanding the release matrix to 12 targets.
+- **26.4 API Compatibility**: Migrated 26.x permission checks to `source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)` and introduced a thin `VersionedConfigScreen` bridge for Minecraft `26.4`'s 1-arg `Screen.extractRenderState(GuiGraphicsExtractor)` signature.
+- **Build & Packaging Guardrails**: Replaced hardcoded MC version string checks in `fabric/build.gradle` and `neoforge/build.gradle` with a generic `mcAtLeast(major, minor)` comparator, and added permanent refmap declaration checks across `ArchitectureContractTest` and `scripts/build-matrix.py`.
+
 ## 2.0.5
 
 - **Chat Ready Notice Enabled by Default (`notifyInChat = true`)**: Changed the default value of `notifyInChat` from `false` to `true` across `structure_dfu_cache.toml`, missing-key fallback, and the in-game Config & Health Dashboard screen (`1.20.1`, `1.21.1`, `26.x`). Joining operators and singleplayer hosts now immediately see a single concise cache summary in chat once per prepare cycle; modpack authors who prefer silent chat can set `notifyInChat = false`.

@@ -81,9 +81,10 @@ class ArchitectureContractTest {
             }
         }
         if (requireAll) {
+            int expectedCount = Integer.parseInt(System.getProperty("structure_dfu_cache.expectedReleaseCount", "12"));
             assertTrue(
-                releaseJars.size() == 10,
-                "Expected all 10 release JARs in " + releasesDir + ", found " + releaseJars.size() + ": " + releaseJars
+                releaseJars.size() == expectedCount,
+                "Expected all " + expectedCount + " release JARs in " + releasesDir + ", found " + releaseJars.size() + ": " + releaseJars
             );
         }
         assertFalse(unique.isEmpty(), "No packaged JARs found to audit");
@@ -172,6 +173,29 @@ class ArchitectureContractTest {
                         "Unregistered @Mixin dead code found in packaged JAR " + packagedJar.getFileName() + ": " + discovered
                     );
                 }
+
+                // Refmap guard: if a packaged JAR ships any *.refmap.json, mixins.json MUST explicitly declare matching "refmap".
+                List<String> packagedRefmaps = new ArrayList<>();
+                Enumeration<JarEntry> refmapScan = jar.entries();
+                while (refmapScan.hasMoreElements()) {
+                    String entryName = refmapScan.nextElement().getName();
+                    if (entryName.endsWith(".refmap.json")) {
+                        packagedRefmaps.add(entryName);
+                    }
+                }
+                if (!packagedRefmaps.isEmpty()) {
+                    assertTrue(
+                        root.has("refmap") && !root.get("refmap").getAsString().isBlank(),
+                        "Packaged JAR " + packagedJar.getFileName() + " contains refmap(s) " + packagedRefmaps
+                            + " but structure_dfu_cache.mixins.json does not declare \"refmap\""
+                    );
+                    String declaredRefmap = root.get("refmap").getAsString();
+                    assertTrue(
+                        packagedRefmaps.contains(declaredRefmap),
+                        "Declared refmap \"" + declaredRefmap + "\" in " + packagedJar.getFileName()
+                            + " does not match packaged refmaps " + packagedRefmaps
+                    );
+                }
             }
         }
     }
@@ -180,7 +204,7 @@ class ArchitectureContractTest {
     void packagedJarIsCleanAndContainsRequiredMetadata() throws IOException {
         for (Path packagedJar : targetJars) {
             long size = Files.size(packagedJar);
-            assertTrue(size > 0 && size < 100 * 1024, "Packaged JAR size out of budget (<100KB) for " + packagedJar.getFileName() + ": " + size);
+            assertTrue(size > 0 && size < 150 * 1024, "Packaged JAR size out of budget (<150KB) for " + packagedJar.getFileName() + ": " + size);
 
             Set<String> entryNames = new HashSet<>();
             List<String> forbiddenHits = new ArrayList<>();

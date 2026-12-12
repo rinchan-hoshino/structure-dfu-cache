@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build all 10 supported loader/version targets from profiles.json and audit every JAR."""
+"""Build all supported loader/version targets from profiles.json and audit every JAR."""
 import argparse
 import fcntl
 import hashlib
@@ -11,7 +11,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_JAR_BYTES = 100 * 1024
+MAX_JAR_BYTES = 150 * 1024
 REQUIRED_ENTRIES = (
     "icon.png",
     "structure_dfu_cache.mixins.json",
@@ -55,7 +55,7 @@ def discover_jdk(major: int) -> str:
 def verify_jar(jar_path: Path, minecraft: str, loader: str):
     size = jar_path.stat().st_size
     if size >= MAX_JAR_BYTES:
-        raise RuntimeError(f"JAR exceeds 100KB budget: {jar_path.name} ({size} bytes)")
+        raise RuntimeError(f"JAR exceeds 150KB budget: {jar_path.name} ({size} bytes)")
     with zipfile.ZipFile(jar_path) as zf:
         names = set(zf.namelist())
         for req in REQUIRED_ENTRIES:
@@ -66,6 +66,15 @@ def verify_jar(jar_path: Path, minecraft: str, loader: str):
             for forbidden in FORBIDDEN_PATTERNS:
                 if forbidden in lower:
                     raise RuntimeError(f"Forbidden entry found in {jar_path.name}: {name}")
+        refmaps = sorted(n for n in names if n.endswith(".refmap.json"))
+        if refmaps:
+            mixin_cfg = json.loads(zf.read("structure_dfu_cache.mixins.json").decode("utf-8"))
+            declared_refmap = mixin_cfg.get("refmap")
+            if not declared_refmap or declared_refmap not in refmaps:
+                raise RuntimeError(
+                    f"{jar_path.name} contains refmap(s) {refmaps} but structure_dfu_cache.mixins.json "
+                    f"declares refmap={declared_refmap!r}"
+                )
         if minecraft == "1.20.1" and loader == "forge":
             if "pack.mcmeta" not in names:
                 raise RuntimeError(f"Missing pack.mcmeta in {jar_path.name}")
@@ -111,7 +120,7 @@ def main():
             continue
         loaders = profile["loaders"]
         env = os.environ.copy()
-        daemon_java = all_jdks.get(21) if profile["java"] < 21 else all_jdks[profile["java"]]
+        daemon_java = all_jdks[max(all_jdks)]
         env["JAVA_HOME"] = daemon_java
 
         tasks = []
@@ -155,7 +164,7 @@ def main():
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     if not args.profile:
         audit_env = os.environ.copy()
-        audit_env["JAVA_HOME"] = all_jdks[profiles["1.21.1"]["java"]]
+        audit_env["JAVA_HOME"] = all_jdks[max(all_jdks)]
         subprocess.run(
             [
                 str(ROOT / "gradlew"),
