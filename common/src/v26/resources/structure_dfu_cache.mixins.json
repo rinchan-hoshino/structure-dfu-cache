@@ -6,7 +6,9 @@
   "mixins": [
     "CommandsMixin",
     "PlayerListMixin",
-    "StructureTemplateManagerMixin"
+    "ResourceManagerTemplateSourceMixin",
+    "StructureTemplateManagerMixin",
+    "TemplateSourceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -217,6 +217,7 @@ class StructureDfuCacheV2Test {
         Files.createDirectories(cacheRoot.resolve("generations/uuid-1"));
         Files.writeString(cacheRoot.resolve("generations/uuid-1/pack.mcmeta"), "{}");
         Files.writeString(cacheRoot.resolve("index.json"), "{}");
+        Files.writeString(cacheRoot.resolve(CacheManifest.LEGACY_V2_FILE_NAME), "#v2\t3955\t1.21.1\tneoforge\told\n");
 
         try (var raw = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(pack("test", packDir)))) {
             var header = new CacheManifest.Header(targetDataVersion, "1.21.1", "neoforge:21.1.250", "fp-clean");
@@ -226,6 +227,7 @@ class StructureDfuCacheV2Test {
             assertFalse(Files.exists(cacheRoot.resolve("sources")));
             assertFalse(Files.exists(cacheRoot.resolve("generations")));
             assertFalse(Files.exists(cacheRoot.resolve("index.json")));
+            assertFalse(Files.exists(cacheRoot.resolve(CacheManifest.LEGACY_V2_FILE_NAME)), "Legacy manifest.v2 must be retired on v3 rebuild");
 
             ResourceManager second = StructureCacheBootstrap.prepare(first, dataFixer, cacheRoot, header);
             StructureOverlayResourceManager overlay = assertInstanceOf(StructureOverlayResourceManager.class, second);
@@ -548,6 +550,96 @@ class StructureDfuCacheV2Test {
         assertEquals(0, afterClear.passthroughCount());
         assertEquals(0, afterClear.overlayFiles());
         assertEquals(0L, afterClear.overlayBytes());
+    }
+
+    @Test
+    void thirdPartyModDfuOnCurrentVersionIsCapturedOnceOfflineAndZeroWritesUnchanged() throws Exception {
+        Path packDir = tempDir.resolve("mod-dfu-pack");
+        Path cacheRoot = tempDir.resolve("mod-dfu-cache");
+        StructureKey modFixedLoc = new StructureKey("railways_like", "structure/current_needs_mod_dfu.nbt");
+        StructureKey unchangedLoc = new StructureKey("railways_like", "structure/current_unchanged.nbt");
+
+        writePackStructure(packDir, modFixedLoc, gzipStructureNbt(targetDataVersion, "minecraft:bricks"));
+        writePackStructure(packDir, unchangedLoc, gzipStructureNbt(targetDataVersion, "minecraft:stone"));
+
+        java.util.concurrent.atomic.AtomicInteger updaterCalls = new java.util.concurrent.atomic.AtomicInteger();
+        // Simulates a third-party MixinDataFixTypes (like Create: Steam 'n' Rails) that runs on
+        // DataFixTypes.STRUCTURE.update even when vanilla DataVersion == targetDataVersion,
+        // modifies matching block names, and does NOT write a custom mod version tag.
+        StructureCacheBuilder.StructureUpdater simulatedModDfu = (fixer, tag, srcVer, dstVer) -> {
+            updaterCalls.incrementAndGet();
+            CompoundTag copy = tag.copy();
+            if (copy.get("palette") instanceof ListTag palette) {
+                for (int i = 0; i < palette.size(); i++) {
+                    if (palette.get(i) instanceof CompoundTag state
+                        && StringTag.valueOf("minecraft:bricks").equals(state.get("Name"))) {
+                        state.putString("Name", "minecraft:stone_bricks");
+                    }
+                }
+            }
+            return copy;
+        };
+
+        try (var raw = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(pack("mod-dfu", packDir)))) {
+            var header1 = new CacheManifest.Header(targetDataVersion, "1.21.1", "neoforge:21.1.250", "fp-mod-dfu-1");
+            StructureCacheBuilder.BuildSummary cold = new StructureCacheBuilder(dataFixer, cacheRoot, 1, simulatedModDfu)
+                .build(raw, header1);
+
+            assertEquals(2, updaterCalls.get(), "Cold build must run full DFU pipeline once per valid structure");
+            assertEquals(1, cold.converted(), "Current-version structure modified by mod DFU must materialize as C");
+            assertEquals(1, cold.passthrough(), "Unchanged current-version structure must stay zero-write P");
+
+            Path fixedOverlay = cacheRoot.resolve("overlay/data/railways_like/structure/current_needs_mod_dfu.nbt");
+            Path unchangedOverlay = cacheRoot.resolve("overlay/data/railways_like/structure/current_unchanged.nbt");
+            assertTrue(Files.isRegularFile(fixedOverlay), "Mod-DFU-modified structure must be written to overlay/");
+            assertFalse(Files.exists(unchangedOverlay), "Unchanged structure must not be written to overlay/");
+
+            CompoundTag cachedFixed = readResourceNbt(
+                TestResourceAdapter.getResource(McCompat.wrapOverlay(raw, cacheRoot.resolve("overlay/data")), modFixedLoc).orElseThrow()
+            );
+            ListTag cachedPalette = (ListTag) cachedFixed.get("palette");
+            assertEquals(StringTag.valueOf("minecraft:stone_bricks"), ((CompoundTag) cachedPalette.get(0)).get("Name"));
+
+            // Incremental rebuild with unchanged sources must hit manifest.v3 with zero DFU executions.
+            updaterCalls.set(0);
+            var header2 = new CacheManifest.Header(targetDataVersion, "1.21.1", "neoforge:21.1.250", "fp-mod-dfu-2");
+            StructureCacheBuilder.BuildSummary warm = new StructureCacheBuilder(dataFixer, cacheRoot, 1, simulatedModDfu)
+                .build(raw, header2);
+            assertEquals(0, updaterCalls.get(), "Cache hits must not re-run DFU");
+            assertEquals(2, warm.cacheHits());
+        }
+    }
+
+    @Test
+    void skipScopeOnlyActivatesInsideOverlayScopeAndGuardsLegacyDataVersions() {
+        assertFalse(StructureDfuSkipScope.isActive(), "Skip scope must default to inactive (e.g. generated/ or direct calls)");
+        assertFalse(StructureDfuSkipScope.shouldSkipDfu(targetDataVersion));
+
+        // Cache disabled / vanilla ResourceManager pushes false -> never skips DFU.
+        StructureDfuSkipScope.push(false);
+        try {
+            assertFalse(StructureDfuSkipScope.isActive());
+            assertFalse(StructureDfuSkipScope.shouldSkipDfu(targetDataVersion));
+
+            // Nested overlay scope activates only for current-or-newer DataVersion.
+            StructureDfuSkipScope.push(true);
+            try {
+                assertTrue(StructureDfuSkipScope.isActive());
+                assertTrue(StructureDfuSkipScope.shouldSkipDfu(targetDataVersion));
+                assertTrue(StructureDfuSkipScope.shouldSkipDfu(targetDataVersion + 1));
+                assertFalse(
+                    StructureDfuSkipScope.shouldSkipDfu(targetDataVersion - 1),
+                    "Legacy DataVersion (e.g. skipped oversized file) must still run full DFU"
+                );
+            } finally {
+                StructureDfuSkipScope.pop();
+            }
+
+            assertFalse(StructureDfuSkipScope.isActive(), "Outer non-overlay scope must be restored");
+        } finally {
+            StructureDfuSkipScope.pop();
+        }
+        assertFalse(StructureDfuSkipScope.isActive());
     }
 
     private static PackResources pack(String id, Path root) {

@@ -13,7 +13,7 @@ import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
- * Tracks runtime cache preparation metrics and inspects on-disk manifest.v2 + overlay/ stats
+ * Tracks runtime cache preparation metrics and inspects on-disk manifest.v3 + overlay/ stats
  * lazily for the native Config Screen dashboard and OP /structuredfucache command.
  */
 public final class CacheStats {
@@ -157,6 +157,7 @@ public final class CacheStats {
                 long[] bytes = new long[1];
                 deleteTreeCounted(cacheRoot.resolve("overlay"), counters, bytes);
                 deleteFileCounted(cacheRoot.resolve(CacheManifest.FILE_NAME), counters, bytes);
+                deleteFileCounted(cacheRoot.resolve(CacheManifest.LEGACY_V2_FILE_NAME), counters, bytes);
                 deleteTreeCounted(cacheRoot.resolve("blobs"), counters, bytes);
                 deleteTreeCounted(cacheRoot.resolve("sources"), counters, bytes);
                 deleteTreeCounted(cacheRoot.resolve("generations"), counters, bytes);

@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.rinchan.structuredfucache.e2e.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "E2eDataFixTypesMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

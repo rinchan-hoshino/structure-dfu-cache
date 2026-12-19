@@ -26,7 +26,7 @@ import org.slf4j.Logger;
 
 /**
  * Entry point for StructureTemplateManagerMixin.
- * Cleans legacy 1.x artifacts, checks manifest.v2 line-1 header for a sub-5ms fast-path mount,
+ * Cleans legacy 1.x / v2 artifacts, checks manifest.v3 line-1 header for a sub-5ms fast-path mount,
  * or runs StructureCacheBuilder on miss/change.
  */
 public final class StructureCacheBootstrap {
@@ -155,6 +155,7 @@ public final class StructureCacheBootstrap {
         deleteTreeQuietly(cacheRoot.resolve("generations"));
         try {
             Files.deleteIfExists(cacheRoot.resolve("index.json"));
+            Files.deleteIfExists(cacheRoot.resolve(CacheManifest.LEGACY_V2_FILE_NAME));
         } catch (IOException ignored) {
         }
     }

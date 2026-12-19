@@ -45,13 +45,20 @@ import net.minecraft.util.datafix.DataFixTypes;
 import org.slf4j.Logger;
 
 /**
- * Streaming single-layer cache builder: upgrades only structure templates older than
- * targetDataVersion into overlay/data/<ns>/<path>, recording passthrough and unparseable
- * entries as P in manifest.v2 with zero bytes written to disk.
+ * Streaming single-layer cache builder: runs the full DataFixTypes.STRUCTURE pipeline
+ * (including any third-party MixinDataFixTypes fixers) once offline. Structures that are
+ * upgraded or modified are materialized into overlay/data/<ns>/<path> (C); unchanged
+ * current-version structures and unparseable files are recorded as P in manifest.v3
+ * with zero bytes written to disk.
  */
 public final class StructureCacheBuilder {
     static final int MAX_COMPRESSED_RESOURCE_BYTES = 64 * 1024 * 1024;
     static final long MAX_DECODED_NBT_BYTES = 32L * 1024L * 1024L;
+
+    @FunctionalInterface
+    interface StructureUpdater {
+        CompoundTag update(DataFixer dataFixer, CompoundTag tag, int sourceVersion, int targetVersion);
+    }
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int MISSING_DATA_VERSION = 500;
@@ -61,6 +68,7 @@ public final class StructureCacheBuilder {
     private final Path cacheRoot;
     private final Path overlayDataDir;
     private final int workers;
+    private final StructureUpdater updater;
 
     public record BuildSummary(int total, int converted, int passthrough, int cacheHits, int skippedBad, long elapsedMs) {
     }
@@ -70,8 +78,12 @@ public final class StructureCacheBuilder {
     }
 
     StructureCacheBuilder(DataFixer dataFixer, Path cacheRoot, int workers) {
-        if (dataFixer == null || cacheRoot == null) {
-            throw new IllegalArgumentException("dataFixer and cacheRoot must not be null");
+        this(dataFixer, cacheRoot, workers, DataFixTypes.STRUCTURE::update);
+    }
+
+    StructureCacheBuilder(DataFixer dataFixer, Path cacheRoot, int workers, StructureUpdater updater) {
+        if (dataFixer == null || cacheRoot == null || updater == null) {
+            throw new IllegalArgumentException("dataFixer, cacheRoot, and updater must not be null");
         }
         if (workers < 1) {
             throw new IllegalArgumentException("workers must be positive");
@@ -80,6 +92,7 @@ public final class StructureCacheBuilder {
         this.cacheRoot = cacheRoot.toAbsolutePath().normalize();
         this.overlayDataDir = this.cacheRoot.resolve("overlay").resolve("data");
         this.workers = workers;
+        this.updater = updater;
     }
 
     public BuildSummary build(ResourceManager resourceManager, CacheManifest.Header header) throws IOException {
@@ -232,15 +245,37 @@ public final class StructureCacheBuilder {
         sourceBytes = null;
 
         int sourceVersion = NbtUtils.getDataVersion(parsed, MISSING_DATA_VERSION);
-        if (!isStructureTemplate(parsed) || sourceVersion >= targetDataVersion) {
+        if (!isStructureTemplate(parsed)) {
             passthrough.incrementAndGet();
             deleteQuietly(overlayTarget);
             return new ProcessOutcome(new CacheManifest.Entry(sourceSha256, CacheManifest.Status.P), null);
         }
 
-        CompoundTag upgraded = DataFixTypes.STRUCTURE.update(dataFixer, parsed, sourceVersion, targetDataVersion);
-        parsed = null;
-        NbtUtils.addCurrentDataVersion(upgraded);
+        CompoundTag upgraded;
+        try {
+            if (sourceVersion < targetDataVersion) {
+                upgraded = updater.update(dataFixer, parsed, sourceVersion, targetDataVersion);
+                parsed = null;
+                NbtUtils.addCurrentDataVersion(upgraded);
+            } else {
+                // Run full DataFixTypes.STRUCTURE pipeline even when vanilla DataVersion >= targetDataVersion
+                // so third-party MixinDataFixTypes fixers execute once offline.
+                CompoundTag before = parsed.copy();
+                upgraded = updater.update(dataFixer, parsed, sourceVersion, targetDataVersion);
+                parsed = null;
+                if (upgraded.equals(before)) {
+                    passthrough.incrementAndGet();
+                    deleteQuietly(overlayTarget);
+                    return new ProcessOutcome(new CacheManifest.Entry(sourceSha256, CacheManifest.Status.P), null);
+                }
+            }
+        } catch (RuntimeException exception) {
+            LOGGER.debug("Skipping structure {} whose DFU failed: {}", location, rootMessage(exception));
+            skippedBad.incrementAndGet();
+            deleteQuietly(overlayTarget);
+            return new ProcessOutcome(new CacheManifest.Entry(sourceSha256, CacheManifest.Status.P), null);
+        }
+
         try {
             writeGzipNbt(overlayTarget, upgraded);
         } catch (IOException exception) {
@@ -265,7 +300,7 @@ public final class StructureCacheBuilder {
         try {
             return CacheManifest.readEntriesIfMatchingTarget(manifestFile, targetDataVersion);
         } catch (IOException | RuntimeException exception) {
-            LOGGER.debug("Ignoring unreadable manifest.v2: {}", rootMessage(exception));
+            LOGGER.debug("Ignoring unreadable manifest.v3: {}", rootMessage(exception));
             return new HashMap<>();
         }
     }

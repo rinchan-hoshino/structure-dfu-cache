@@ -8,6 +8,9 @@ version = "1.0.0"
 displayName = "Structure DFU Cache E2E Harness"
 description = "Packaged-JAR GameTest E2E verification harness"
 
+[[mixins]]
+config = "structure_dfu_cache_e2e.mixins.json"
+
 [[dependencies.structure_dfu_cache_e2e]]
 modId = "neoforge"
 type = "required"

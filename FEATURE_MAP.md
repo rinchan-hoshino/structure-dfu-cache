@@ -1,10 +1,10 @@
-# Feature Map — Structure DFU Cache 2.0.6
+# Feature Map — Structure DFU Cache 2.0.7
 
 ## Architecture Overview
 
 | Layer | Path | Responsibility |
 | --- | --- | --- |
-| Shared Core | `common/src/main/java` | `StructureCacheBootstrap`, `StructureCacheBuilder`, `CacheManifest`, `PackFingerprint`, `CacheStats`, `StructureKey`, `StructureDfuCacheConfig`, `SimpleToml`, `StructureDfuCacheCommand`, `StructureTemplateManagerMixin`, `CommandsMixin` |
+| Shared Core | `common/src/main/java` | `StructureCacheBootstrap`, `StructureCacheBuilder`, `StructureDfuSkipScope`, `CacheManifest`, `PackFingerprint`, `CacheStats`, `StructureKey`, `StructureDfuCacheConfig`, `SimpleToml`, `StructureDfuCacheCommand`, `CommandsMixin` |
 | MC `1.20.1` Adapter | `common/src/v120/` | `McCompat` (`structures/` plural dir, `ResourceLocation`, `NbtAccounter(long)`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` |
 | MC `1.21.1` Adapter | `common/src/v121/` | `McCompat` (`structure/` singular dir, `ResourceLocation`, `NbtAccounter.create`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` |
 | MC `26.1.2` / `26.2` / `26.3` / `26.4` Adapter | `common/src/v26/` (+ `v26_1`/`v26_3`, `v26_pre4`/`v26_4`) | `McCompat` (`Identifier`, `WorldVersion.dataVersion().version()`, `Permissions.COMMANDS_GAMEMASTER`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` + `VersionedConfigScreen` |
@@ -16,8 +16,10 @@
 
 | Mixin | Target | Injection Point | Purpose |
 | --- | --- | --- | --- |
-| `StructureTemplateManagerMixin` | `StructureTemplateManager` | `<init>`, `onResourceManagerReload` at `RETURN` | Wraps `this.resourceManager` with `StructureOverlayResourceManager` (unwrapping prior overlays first) |
+| `StructureTemplateManagerMixin` | `StructureTemplateManager` | `<init>`, `onResourceManagerReload` at `RETURN`; `loadFromResource` at `HEAD`/`RETURN` + `readStructure(CompoundTag)` `@Redirect` (`1.20.1` / `1.21.1`) | Wraps `this.resourceManager` with `StructureOverlayResourceManager` and skips redundant `DataFixTypes.STRUCTURE.updateToCurrentVersion` (including third-party `MixinDataFixTypes`) for verified resource loads |
+| `ResourceManagerTemplateSourceMixin` + `TemplateSourceMixin` (`26.x`) | `ResourceManagerTemplateSource`, `TemplateSource` | `load(Identifier)` at `HEAD`/`RETURN`, `readStructure(CompoundTag)` `@Redirect` | Scopes overlay-backed resource loads and skips redundant `DataFixTypes.STRUCTURE.updateToCurrentVersion` on Minecraft `26.x` |
 | `CommandsMixin` | `Commands` | `<init>` at `RETURN` | Registers `/structuredfucache status` and `/structuredfucache clear` on all loaders with zero Fabric API dependency |
+| `PlayerListMixin` | `PlayerList` | `placeNewPlayer` at `RETURN` | Sends optional OP/singleplayer host ready notice once per prepare cycle |
 
 ## Configuration (`config/structure_dfu_cache.toml`)
 
@@ -29,10 +31,10 @@
 
 ## Cache Layout (`cache/structure_dfu_cache/`)
 
-- `manifest.v2`: Line 1 header `#v2\t<targetDataVersion>\t<mcVersion>\t<loaderId>\t<packFingerprint>`, followed by `<ns:path>\t<sourceSha256>\t<C|P>` entries.
-- `overlay/data/<namespace>/<structure|structures>/<path>.nbt`: Only upgraded `C` structures written with `Deflater.BEST_SPEED` GZIP via atomic temp-file replacement.
+- `manifest.v3`: Line 1 header `#v3\t<targetDataVersion>\t<mcVersion>\t<loaderId>\t<packFingerprint>`, followed by `<ns:path>\t<sourceSha256>\t<C|P>` entries. Every valid structure template (including current `DataVersion`) runs through `DataFixTypes.STRUCTURE.update` once offline so third-party `MixinDataFixTypes` fixers are captured before runtime reads skip redundant DFU work.
+- `overlay/data/<namespace>/<structure|structures>/<path>.nbt`: Upgraded or mod-DFU-modified `C` structures written with `Deflater.BEST_SPEED` GZIP via atomic temp-file replacement; unchanged verified structures remain zero-write `P`.
 - `prepare.lock`: Cross-process `FileChannel.tryLock()` preventing concurrent cache mutation.
-- Automatic retirement of `1.x` legacy artifacts (`blobs/`, `sources/`, `generations/`, `index.json`).
+- Automatic retirement of `1.x` and `manifest.v2` legacy artifacts (`blobs/`, `sources/`, `generations/`, `index.json`, `manifest.v2`).
 
 ## Verification Matrix
 
@@ -44,11 +46,11 @@ All three hard verification gates are wired directly into local `./gradlew check
 
 - **Gate 1 — Packaged-JAR Real Runtime Black-Box E2E (`:neoforge:runGameTestServer` + `StructureDfuCacheConfigScreenTest`)**:
   - Boots a headless Minecraft `1.21.1` NeoForge `GameTestServer` with `loadedMods = []`, loading only the final packaged `structure_dfu_cache-neoforge-*.jar`, a real Jar-in-Jar nested fixture (`jij_e2e_host` -> `jij_e2e_nested`), and the black-box `structure_dfu_cache_e2e` harness (`StructureDfuCacheE2eMod`).
-  - Verifies old `DataVersion` structures are DFU-upgraded into `overlay/`, current-version structures take zero-write `P` passthrough, warm `onResourceManagerReload` hits `manifest.v2` fast-path in `< 50ms`, and Brigadier `/structuredfucache status` / `/structuredfucache clear` enforce permission level `2`.
+  - Verifies old `DataVersion` structures and current-version structures modified by third-party `MixinDataFixTypes` are materialized into `overlay/` (`C`), unchanged current-version structures take zero-write `P` passthrough, runtime loads from the mounted overlay execute `0` redundant `DataFixTypes.STRUCTURE.update` calls while `world/generated/` and direct `readStructure` calls still run the full DFU pipeline, warm `onResourceManagerReload` hits `manifest.v3` fast-path in `< 50ms`, and Brigadier `/structuredfucache status` / `/structuredfucache clear` enforce permission level `2`.
   - `StructureDfuCacheConfigScreenTest` validates headless `StructureDfuCacheConfigScreen` construction, widget layout (`init()`), live on-disk `CacheStats` inspection, and `onClose()` with zero exceptions.
   - Command: `./gradlew :neoforge:runGameTestServer -Pminecraft_version=1.21.1 -Ploader=neoforge --no-configuration-cache`
 - **Gate 2 — Property Invariant Fuzzing (`StructureDfuCachePropertyTest`, >= 1,200 fixed-seed iterations)**:
-  - Fixed-seed randomized bombardment covering `manifest.v2` corruption/truncation/invalid UTF-8/version jumps (400 iterations + full Bootstrap recovery), orphan overlay pruning & incremental rebuilds (250 iterations), corrupt/truncated GZIP & `>32 MiB` decoded NBT bombs (150+ iterations), and heterogeneous `FileSystem` / `UnionPath` inputs (400 iterations).
+  - Fixed-seed randomized bombardment covering `manifest.v3` corruption/truncation/invalid UTF-8/version jumps (400 iterations + full Bootstrap recovery), orphan overlay pruning & incremental rebuilds (250 iterations), corrupt/truncated GZIP & `>32 MiB` decoded NBT bombs (150+ iterations), and heterogeneous `FileSystem` / `UnionPath` inputs (400 iterations).
   - Command: `./gradlew :neoforge:test --tests "*StructureDfuCachePropertyTest*" -Pminecraft_version=1.21.1 -Ploader=neoforge --no-configuration-cache`
 - **Gate 3 — Bytecode & Packaged Artifact Guardrails (`ArchitectureContractTest`)**:
   - Scans the freshly built packaged `.jar` constant pool to enforce Dedicated Server isolation (zero `net/minecraft/client/` or client-only references in non-client classes), Mixin bidirectional closure (`structure_dfu_cache.mixins.json` <-> `@Mixin` classes) + mandatory `"refmap"` declaration whenever `*.refmap.json` is packaged, and clean artifact hygiene (zero `rinlib`, zero `modmenu` stubs, `< 150 KB`, required `icon.png` + 4 `lang/*.json`).

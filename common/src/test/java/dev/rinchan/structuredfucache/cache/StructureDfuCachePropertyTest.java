@@ -259,19 +259,21 @@ class StructureDfuCachePropertyTest {
                 garbage[0] = (byte) 0xFF;
                 yield garbage;
             }
-            case 2 -> "#v2\tnot_an_int\t1.21.1\tneoforge\tfp\n".getBytes(StandardCharsets.UTF_8);
-            case 3 -> ("#v2\t" + (targetDataVersion - 1 - rng.nextInt(500)) + "\t1.20.1\tforge\tfp\nfoo:bar\tabc\tC\n")
+            case 2 -> "#v3\tnot_an_int\t1.21.1\tneoforge\tfp\n".getBytes(StandardCharsets.UTF_8);
+            case 3 -> ("#v3\t" + (targetDataVersion - 1 - rng.nextInt(500)) + "\t1.20.1\tforge\tfp\nfoo:bar\tabc\tC\n")
                 .getBytes(StandardCharsets.UTF_8);
-            case 4 -> ("#v2\t" + targetDataVersion + "\t1.21.1\tneoforge\tfp\n"
+            case 4 -> ("#v3\t" + targetDataVersion + "\t1.21.1\tneoforge\tfp\n"
                 + "broken_line_no_tabs\n"
                 + "a\tb\tX\n"
                 + "c\td\tC\textra\n"
                 + "fuzz:structure/old.nbt\tdeadbeef\tC\n").getBytes(StandardCharsets.UTF_8);
-            case 5 -> "#v1\t3955\t1.21.1\tneoforge\tfp\n".getBytes(StandardCharsets.UTF_8);
-            case 6 -> ("#v2\t" + targetDataVersion + "\t1.21.1").getBytes(StandardCharsets.UTF_8);
+            case 5 -> (rng.nextBoolean()
+                ? "#v1\t3955\t1.21.1\tneoforge\tfp\n"
+                : "#v2\t" + targetDataVersion + "\t1.21.1\tneoforge\tfp\n").getBytes(StandardCharsets.UTF_8);
+            case 6 -> ("#v3\t" + targetDataVersion + "\t1.21.1").getBytes(StandardCharsets.UTF_8);
             default -> {
                 // Truncated valid-looking manifest
-                String full = "#v2\t" + targetDataVersion + "\t1.21.1\tneoforge:21.1.250\tfp\n"
+                String full = "#v3\t" + targetDataVersion + "\t1.21.1\tneoforge:21.1.250\tfp\n"
                     + "fuzz:structure/old.nbt\t0123456789abcdef\tC\n";
                 int cut = rng.nextInt(full.length());
                 yield full.substring(0, cut).getBytes(StandardCharsets.UTF_8);

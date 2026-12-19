@@ -176,6 +176,7 @@ displayName="JiJ E2E Nested Mod"
 '''
             writeGzipStructureNbt(new File(nestedDir, 'data/jij_e2e_nested/structure/legacy_keep.nbt'), 1500, 'minecraft:stone')
             writeGzipStructureNbt(new File(nestedDir, 'data/jij_e2e_nested/structure/current_keep.nbt'), 3955, 'minecraft:stone')
+            writeGzipStructureNbt(new File(nestedDir, 'data/jij_e2e_nested/structure/current_mod_dfu.nbt'), 3955, 'minecraft:bricks')
 
             def nestedJar = new File(workDir, 'jij_e2e_nested-1.0.0.jar')
             ant.zip(destfile: nestedJar, basedir: nestedDir)

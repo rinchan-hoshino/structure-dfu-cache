@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.7
+
+- **Third-Party `MixinDataFixTypes` Cache Coverage & Runtime Short-Circuit**: Runs the full `DataFixTypes.STRUCTURE.update` pipeline once offline for all valid structure templates (including current `DataVersion` templates) so third-party custom data fixers (such as mods injecting into `DataFixTypes.update` without writing a mod version tag) are captured into `overlay/` (`C`) when modified or verified as zero-write passthrough (`P`) when unchanged.
+- **Zero-Redundant Runtime DFU**: Scopes `StructureTemplateManager.loadFromResource` (`1.20.1` / `1.21.1`) and `ResourceManagerTemplateSource.load` (`26.x`) via a thread-safe `StructureDfuSkipScope` and skips redundant `DataFixTypes.STRUCTURE.updateToCurrentVersion` calls for verified overlay-backed structures (`DataVersion >= currentDataVersion`), while keeping `world/generated/`, `.snbt`, direct `readStructure(CompoundTag)` calls, and `enabled = false` on 100% vanilla DFU paths.
+- **Manifest v3 (`manifest.v3`)**: Upgraded cache manifest to `manifest.v3` (`#v3`) with automatic retirement of legacy `manifest.v2`, ensuring a clean one-time verification rebuild when upgrading from `2.0.6`.
+
 ## 2.0.6
 
 - **Minecraft 26.4 Support**: Added Minecraft `26.4` (`Fabric` & `NeoForge`, Java 25, Fabric Loader `0.20.1`, NeoForge `26.4.0.21-beta`) to `profiles.json`, expanding the release matrix to 12 targets.

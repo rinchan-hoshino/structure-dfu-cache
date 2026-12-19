@@ -15,13 +15,14 @@ import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Streaming line-based manifest (manifest.v2) avoiding full-DOM JSON parsing.
- * Line 1: #v2\t<targetDataVersion>\t<mcVersion>\t<loaderVersion>\t<packFingerprint>
+ * Streaming line-based manifest (manifest.v3) avoiding full-DOM JSON parsing.
+ * Line 1: #v3\t<targetDataVersion>\t<mcVersion>\t<loaderVersion>\t<packFingerprint>
  * Lines 2+: <resourceLocation>\t<sourceSha256>\t<C|P>
  */
 public final class CacheManifest {
-    public static final String FILE_NAME = "manifest.v2";
-    private static final String HEADER_PREFIX = "#v2";
+    public static final String FILE_NAME = "manifest.v3";
+    public static final String LEGACY_V2_FILE_NAME = "manifest.v2";
+    private static final String HEADER_PREFIX = "#v3";
     private static final AtomicLong TMP_SEQ = new AtomicLong();
 
     public enum Status {
