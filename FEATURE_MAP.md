@@ -1,4 +1,4 @@
-# Feature Map — Structure DFU Cache 2.0.7
+# Feature Map — Structure DFU Cache 2.0.8
 
 ## Architecture Overview
 
@@ -7,7 +7,7 @@
 | Shared Core | `common/src/main/java` | `StructureCacheBootstrap`, `StructureCacheBuilder`, `StructureDfuSkipScope`, `CacheManifest`, `PackFingerprint`, `CacheStats`, `StructureKey`, `StructureDfuCacheConfig`, `SimpleToml`, `StructureDfuCacheCommand`, `CommandsMixin` |
 | MC `1.20.1` Adapter | `common/src/v120/` | `McCompat` (`structures/` plural dir, `ResourceLocation`, `NbtAccounter(long)`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` |
 | MC `1.21.1` Adapter | `common/src/v121/` | `McCompat` (`structure/` singular dir, `ResourceLocation`, `NbtAccounter.create`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` |
-| MC `26.1.2` / `26.2` / `26.3` / `26.4` Adapter | `common/src/v26/` (+ `v26_1`/`v26_3`, `v26_pre4`/`v26_4`) | `McCompat` (`Identifier`, `WorldVersion.dataVersion().version()`, `Permissions.COMMANDS_GAMEMASTER`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` + `VersionedConfigScreen` |
+| MC `26.1.2` / `26.2` / `26.3` / `26.4.1` Adapter | `common/src/v26/` (+ `v26_1`/`v26_3`, `v26_pre4`/`v26_4`) | `McCompat` (`Identifier`, `WorldVersion.dataVersion().version()`, `Permissions.COMMANDS_GAMEMASTER`), `StructureOverlayResourceManager`, `StructureDfuCacheConfigScreen` + `VersionedConfigScreen` |
 | Fabric Loader | `fabric/` | `StructureDfuCacheFabric` (`FabricPlatformBridge`), `StructureDfuCacheModMenu`, compile-only `modmenuStub` |
 | Forge Loader (`1.20.1`) | `forge/` | `StructureDfuCacheForge` (`ForgePlatformBridge`, `ConfigScreenHandler.ConfigScreenFactory`) |
 | NeoForge Loader (`1.21.1` / `26.x`) | `neoforge/` | `StructureDfuCacheNeoForge` (`NeoForgePlatformBridge`), `StructureDfuCacheNeoForgeClient` (`IConfigScreenFactory`) |

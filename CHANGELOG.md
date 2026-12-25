@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.8
+
+- **Minecraft 26.4.1 Support**: Updated the `26.4` profiles to `26.4.1` (`Fabric` & `NeoForge`, Java 25, Fabric Loader `0.20.1`, NeoForge `26.4.1.5-beta`).
+
 ## 2.0.7
 
 - **Third-Party `MixinDataFixTypes` Cache Coverage & Runtime Short-Circuit**: Runs the full `DataFixTypes.STRUCTURE.update` pipeline once offline for all valid structure templates (including current `DataVersion` templates) so third-party custom data fixers (such as mods injecting into `DataFixTypes.update` without writing a mod version tag) are captured into `overlay/` (`C`) when modified or verified as zero-write passthrough (`P`) when unchanged.
